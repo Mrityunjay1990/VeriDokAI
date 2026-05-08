@@ -1,0 +1,32 @@
+Ticket ID: PROJ-1234
+Type: User Story
+Priority: High
+Component: Customer Portal - Account Management
+
+Title:
+As a customer, I want to update my email address from the account settings page
+so that I can keep my contact information current and continue receiving
+critical account notifications.
+
+Description:
+The customer portal currently does not allow users to self-service their email
+address change. Users have to call support, which creates 200+ tickets/month.
+
+Acceptance Criteria:
+1. User can navigate to Account Settings > Contact Info > Edit Email.
+2. New email must pass standard email format validation.
+3. New email must be unique across the system (no duplicates with existing accounts).
+4. User must confirm the change by clicking a verification link sent to the NEW email.
+5. Until the new email is verified, the OLD email remains active for login and notifications.
+6. Verification link expires after 24 hours.
+7. User receives a confirmation notice on the OLD email that a change was requested
+   (security requirement - so users notice unauthorized changes).
+8. After successful verification, audit log records: old_email, new_email, timestamp, IP.
+
+Out of scope:
+- Bulk email changes
+- API-driven email change for service accounts
+
+Notes:
+- Integrates with the existing Notification Service and Identity Service.
+- Must comply with our data retention policy (audit logs kept 7 years).

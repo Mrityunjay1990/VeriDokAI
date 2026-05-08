@@ -1,0 +1,1274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>VeriDokAI — Test Management</title>
+<style>
+/* ── Tokens ─────────────────────────────────────── */
+:root{
+  --bg:#F4F5F7; --surface:#FFF; --surface2:#F8F9FA; --border:#DFE1E6;
+  --blue-dk:#0052CC; --blue:#0065FF; --blue-lt:#DEEBFF;
+  --t1:#172B4D; --t2:#42526E; --t3:#6B778C; --t4:#97A0AF;
+  --pass:#00875A;    --pass-bg:#E3FCEF;
+  --fail:#DE350B;    --fail-bg:#FFEBE6;
+  --wip:#FF991F;     --wip-bg:#FFF0E6;
+  --blocked:#6554C0; --blocked-bg:#EAE6FF;
+  --notrun:#6B778C;  --notrun-bg:#F4F5F7;
+  --critical:#FF5630;--high:#FF7452;--medium:#FFC400;--low:#36B37E;
+  --shadow:0 1px 4px rgba(9,30,66,.15);
+  --shadow-lg:0 8px 24px rgba(9,30,66,.18);
+  --r:3px; --r2:6px;
+  --font:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden}
+body{font-family:var(--font);font-size:14px;line-height:1.5;color:var(--t1);background:var(--bg);display:flex;flex-direction:column}
+button{font-family:inherit;cursor:pointer}
+[contenteditable]:focus{outline:none}
+
+/* ── Jira-style top nav ─────────────────────────── */
+.jira-nav{
+  height:56px;flex-shrink:0;
+  background:#0747A6;color:#fff;
+  display:flex;align-items:center;padding:0 16px;gap:0;
+  box-shadow:0 2px 4px rgba(0,0,0,.3);z-index:30;
+}
+.nav-logo{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:800;letter-spacing:-.4px;margin-right:16px}
+.nav-logo svg{opacity:.9}
+.nav-sub{font-size:10px;opacity:.6;letter-spacing:.2px}
+.nav-items{display:flex;height:100%;gap:2px}
+.nav-item{
+  display:flex;align-items:center;padding:0 14px;
+  font-size:13px;font-weight:500;color:rgba(255,255,255,.85);
+  border-bottom:3px solid transparent;cursor:pointer;
+  transition:color .12s,border-color .12s;white-space:nowrap;
+}
+.nav-item:hover{color:#fff;background:rgba(255,255,255,.1)}
+.nav-item.active{color:#fff;border-bottom-color:#fff;font-weight:700}
+.nav-spacer{flex:1}
+.nav-btn{
+  display:flex;align-items:center;gap:6px;
+  padding:6px 14px;border-radius:var(--r);
+  border:1px solid rgba(255,255,255,.3);color:#fff;background:transparent;
+  font-size:12px;font-weight:600;transition:background .12s;
+}
+.nav-btn:hover{background:rgba(255,255,255,.15)}
+.nav-btn:disabled{opacity:.4;cursor:not-allowed}
+.export-wrap{position:relative}
+.export-menu{position:absolute;right:0;top:calc(100% + 6px);background:var(--surface);border:1px solid var(--border);border-radius:var(--r);box-shadow:var(--shadow-lg);min-width:150px;z-index:100;display:none;overflow:hidden}
+.export-menu.open{display:block}
+.export-item{padding:9px 14px;font-size:13px;color:var(--t1);cursor:pointer;display:flex;align-items:center;gap:8px}
+.export-item:hover{background:var(--surface2)}
+
+/* ── Body layout ────────────────────────────────── */
+.app-body{flex:1;display:grid;grid-template-columns:270px 1fr;overflow:hidden}
+
+/* ── Input panel ────────────────────────────────── */
+.input-panel{background:var(--surface);border-right:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden}
+.ip-head{padding:12px 14px 10px;border-bottom:1px solid var(--border);flex-shrink:0}
+.ip-head h2{font-size:10px;font-weight:800;color:var(--t3);text-transform:uppercase;letter-spacing:.7px}
+.ip-body{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:12px}
+.lbl{display:block;font-size:11px;font-weight:700;color:var(--t2);margin-bottom:4px;text-transform:uppercase;letter-spacing:.4px}
+.lbl .opt{font-weight:400;color:var(--t3);text-transform:none;letter-spacing:0}
+input[type=text]{width:100%;padding:7px 9px;border:2px solid var(--border);border-radius:var(--r);font-size:13px;color:var(--t1);outline:none;transition:border-color .15s}
+input[type=text]:focus{border-color:#4C9AFF}
+.mode-tabs{display:flex;border:1px solid var(--border);border-radius:var(--r);overflow:hidden}
+.mode-tab{flex:1;padding:6px;font-size:12px;font-weight:600;color:var(--t2);background:var(--surface2);border:none;cursor:pointer;transition:background .12s,color .12s}
+.mode-tab:first-child{border-right:1px solid var(--border)}
+.mode-tab.active{background:var(--blue-lt);color:var(--blue-dk)}
+textarea{width:100%;min-height:160px;padding:8px;border:2px solid var(--border);border-radius:var(--r);font-size:12px;font-family:'Menlo','Consolas',monospace;line-height:1.5;color:var(--t1);resize:vertical;outline:none;transition:border-color .15s}
+textarea:focus{border-color:#4C9AFF}
+.drop-zone{border:2px dashed var(--border);border-radius:var(--r2);padding:24px 12px;text-align:center;cursor:pointer;transition:all .15s}
+.drop-zone:hover,.drop-zone.drag-over{border-color:var(--blue);background:var(--blue-lt)}
+.drop-zone input[type=file]{display:none}
+.drop-icon{font-size:24px;margin-bottom:4px}
+.drop-txt{font-size:12px;color:var(--t2)}
+.drop-txt strong{color:var(--blue)}
+.drop-txt small{display:block;color:var(--t3);margin-top:2px}
+.file-ok{font-size:11px;color:var(--pass);font-weight:600;margin-top:5px}
+.btn-gen{width:100%;padding:10px;background:var(--blue-dk);color:#fff;border:none;border-radius:var(--r);font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:7px;transition:background .15s,opacity .15s}
+.btn-gen:hover{background:var(--blue)}
+.btn-gen:disabled{opacity:.5;cursor:not-allowed}
+
+/* ── Pipeline ───────────────────────────────────── */
+.pipeline{padding:12px 14px 14px;border-top:1px solid var(--border);flex-shrink:0}
+.pl-title{font-size:10px;font-weight:800;color:var(--t3);text-transform:uppercase;letter-spacing:.5px;margin-bottom:10px}
+.pl-step{display:flex;align-items:flex-start;gap:9px;position:relative}
+.pl-step:not(:last-child)::after{content:'';position:absolute;left:12px;top:26px;width:2px;height:calc(100% - 4px);background:var(--border);transition:background .3s}
+.pl-step.done::after{background:var(--pass)}
+.pl-ico{width:26px;height:26px;border-radius:50%;border:2px solid var(--border);background:var(--surface2);display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:11px;color:var(--t3);z-index:1;transition:all .25s}
+.pl-step.running .pl-ico{border-color:var(--blue);background:var(--blue-lt);color:var(--blue-dk);animation:pulse 1.5s infinite}
+.pl-step.done    .pl-ico{border-color:var(--pass);background:var(--pass-bg);color:var(--pass)}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(0,101,255,.4)}50%{box-shadow:0 0 0 5px rgba(0,101,255,0)}}
+.pl-info{padding:3px 0 12px}
+.pl-name{font-size:12px;font-weight:700;color:var(--t1)}
+.pl-desc{font-size:11px;color:var(--t3)}
+.pl-step.running .pl-name{color:var(--blue-dk)}
+.pl-step.done    .pl-name{color:var(--pass)}
+
+/* ── Main area ──────────────────────────────────── */
+.main-area{display:flex;flex-direction:column;overflow:hidden}
+
+/* ── Page tab bar ───────────────────────────────── */
+.page-tabs{background:var(--surface);border-bottom:1px solid var(--border);display:flex;padding:0;flex-shrink:0;height:40px}
+.page-tab{
+  display:flex;align-items:center;padding:0 16px;
+  font-size:13px;font-weight:500;color:var(--t2);
+  border-bottom:3px solid transparent;cursor:pointer;gap:6px;
+  transition:color .12s;white-space:nowrap;height:100%;
+}
+.page-tab:hover{color:var(--blue-dk);background:var(--surface2)}
+.page-tab.active{color:var(--blue-dk);border-bottom-color:var(--blue-dk);font-weight:700}
+.page-tab .badge{background:var(--blue-lt);color:var(--blue-dk);border-radius:10px;font-size:10px;font-weight:800;padding:1px 6px}
+
+/* ── Page panes ─────────────────────────────────── */
+.page-pane{flex:1;display:none;overflow:hidden}
+.page-pane.active{display:flex}
+
+/* ── Test Cycles layout: tree + content ─────────── */
+.cycles-layout{flex:1;display:flex;overflow:hidden}
+
+/* ── Left tree panel ────────────────────────────── */
+.tree-panel{
+  width:280px;min-width:280px;
+  background:var(--surface);border-right:1px solid var(--border);
+  display:flex;flex-direction:column;overflow:hidden;
+}
+.tree-toolbar{display:flex;align-items:center;padding:8px 10px;border-bottom:1px solid var(--border);gap:4px;flex-shrink:0}
+.tree-filter{flex:1;padding:5px 8px;border:1px solid var(--border);border-radius:var(--r);font-size:12px;outline:none;color:var(--t1);background:var(--surface2)}
+.tree-filter:focus{border-color:#4C9AFF;background:var(--surface)}
+.tree-icon-btn{width:26px;height:26px;border-radius:var(--r);border:1px solid var(--border);background:var(--surface);color:var(--t2);display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:14px;transition:background .12s}
+.tree-icon-btn:hover{background:var(--surface2);border-color:var(--t3)}
+.tree-body{flex:1;overflow-y:auto;padding:6px 0}
+
+/* tree nodes */
+.tree-node-row{
+  display:flex;align-items:center;gap:5px;
+  padding:5px 10px;cursor:pointer;user-select:none;
+  border-left:3px solid transparent;transition:background .1s;
+}
+.tree-node-row:hover{background:#F1F3F4}
+.tree-node-row.active{background:var(--blue-lt);border-left-color:var(--blue-dk)}
+.tree-node-row.active .tree-label{color:var(--blue-dk);font-weight:700}
+.tree-chevron{flex-shrink:0;color:var(--t3);transition:transform .15s;font-size:10px}
+.tree-chevron.open{transform:rotate(90deg)}
+.tree-folder-ico{flex-shrink:0}
+.tree-label{font-size:12px;color:var(--t2);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tree-count{font-size:10px;color:var(--t3);background:var(--surface2);border:1px solid var(--border);border-radius:9px;padding:0 5px;flex-shrink:0}
+.tree-progress{width:60px;height:5px;border-radius:3px;overflow:hidden;background:#E5E7EB;flex-shrink:0;display:flex}
+.tp-pass{background:var(--pass)}
+.tp-fail{background:var(--fail)}
+.tp-wip{background:var(--wip)}
+.tp-blocked{background:var(--blocked)}
+.tp-notrun{background:#C1C7D0}
+.tree-children{padding-left:16px}
+.tree-children.collapsed{display:none}
+
+/* load saved link */
+.load-btn{display:flex;align-items:center;gap:5px;padding:7px 10px;font-size:11px;color:var(--blue-dk);background:none;border:none;cursor:pointer;width:100%;border-top:1px solid var(--border);margin-top:4px}
+.load-btn:hover{background:var(--blue-lt)}
+.load-popup{position:absolute;left:0;top:100%;background:var(--surface);border:1px solid var(--border);border-radius:var(--r);box-shadow:var(--shadow-lg);min-width:260px;z-index:200;display:none;overflow:hidden}
+.load-popup.open{display:block}
+.load-popup-hdr{padding:8px 12px;font-size:11px;font-weight:700;color:var(--t3);text-transform:uppercase;letter-spacing:.4px;border-bottom:1px solid var(--border);background:var(--surface2)}
+.load-popup-list{max-height:200px;overflow-y:auto}
+.load-popup-item{padding:8px 12px;font-size:12px;color:var(--t1);cursor:pointer;display:flex;align-items:center;gap:8px}
+.load-popup-item:hover{background:var(--surface2)}
+.load-popup-empty{padding:14px 12px;font-size:12px;color:var(--t3);text-align:center}
+.tree-load-wrap{position:relative;flex-shrink:0}
+
+/* ── Right content panel ────────────────────────── */
+.content-panel{flex:1;display:flex;flex-direction:column;overflow:hidden;background:var(--bg)}
+
+/* empty/loading states */
+.state-empty{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;color:var(--t3);text-align:center;padding:40px}
+.state-empty svg{opacity:.25}
+.state-empty p{font-size:13px;line-height:1.75;max-width:320px}
+.thinking-bar{display:flex;align-items:center;gap:10px;padding:12px 16px;background:var(--blue-lt);border:1px solid #B3D4FF;border-radius:var(--r2);margin:16px;font-size:13px;color:var(--blue-dk);font-weight:600}
+.dots span{display:inline-block;width:6px;height:6px;background:var(--blue-dk);border-radius:50%;margin:0 2px;animation:bounce .9s infinite}
+.dots span:nth-child(2){animation-delay:.15s}
+.dots span:nth-child(3){animation-delay:.3s}
+@keyframes bounce{0%,80%,100%{transform:translateY(0)}40%{transform:translateY(-6px)}}
+.error-bar{background:var(--fail-bg);border:1px solid var(--fail);color:#BF2600;border-radius:var(--r2);padding:10px 14px;font-size:13px;font-weight:600;margin:12px 16px}
+
+/* cycle header */
+.cycle-header{padding:14px 20px 10px;background:var(--surface);border-bottom:1px solid var(--border);flex-shrink:0}
+.cycle-name{font-size:18px;font-weight:800;color:var(--t1);margin-bottom:8px}
+.cycle-meta{display:flex;flex-wrap:wrap;gap:0;border:1px solid var(--border);border-radius:var(--r);overflow:hidden;background:var(--surface)}
+.meta-cell{padding:7px 14px;border-right:1px solid var(--border);font-size:12px;color:var(--t2)}
+.meta-cell:last-child{border-right:none}
+.meta-cell strong{display:block;font-size:11px;font-weight:700;color:var(--t3);text-transform:uppercase;letter-spacing:.3px;margin-bottom:1px}
+.meta-val{font-weight:700;color:var(--t1)}
+.meta-val.pass{color:var(--pass)}
+.meta-val.fail{color:var(--fail)}
+.meta-val.wip{color:var(--wip)}
+.meta-val.blocked{color:var(--blocked)}
+
+/* table */
+.table-wrap{flex:1;overflow:auto;padding:0}
+.exec-table{width:100%;border-collapse:collapse;font-size:13px;background:var(--surface)}
+.exec-table thead{position:sticky;top:0;z-index:5}
+.exec-table th{padding:9px 12px;text-align:left;font-size:11px;font-weight:700;color:var(--t3);background:var(--surface2);border-bottom:2px solid var(--border);white-space:nowrap;text-transform:uppercase;letter-spacing:.4px;border-right:1px solid var(--border)}
+.exec-table th:last-child{border-right:none}
+.exec-table td{padding:9px 12px;border-bottom:1px solid var(--border);vertical-align:middle;border-right:1px solid #F4F5F7}
+.exec-table td:last-child{border-right:none}
+.exec-table tr:hover td{background:#FAFBFC}
+.exec-table tbody tr:last-child td{border-bottom:none}
+
+/* tc-id link style */
+.tc-id-link{color:var(--blue-dk);font-weight:700;font-size:12px;font-family:'Menlo','Consolas',monospace;cursor:pointer;text-decoration:none;white-space:nowrap}
+.tc-id-link:hover{text-decoration:underline}
+
+/* status badge */
+.status-badge{
+  display:inline-flex;align-items:center;justify-content:center;
+  padding:3px 9px;border-radius:var(--r);
+  font-size:11px;font-weight:700;letter-spacing:.2px;
+  cursor:pointer;user-select:none;white-space:nowrap;min-width:74px;
+  transition:opacity .12s;
+}
+.status-badge:hover{opacity:.85}
+.sb-notrun {background:var(--notrun-bg);color:var(--notrun);border:1px solid var(--border)}
+.sb-pass   {background:var(--pass);color:#fff}
+.sb-fail   {background:var(--fail);color:#fff}
+.sb-wip    {background:var(--wip);color:#fff}
+.sb-blocked{background:var(--blocked);color:#fff}
+
+/* priority text */
+.pri-critical{color:var(--fail);font-weight:700}
+.pri-high    {color:#FF7452;font-weight:700}
+.pri-medium  {color:#7A5C00;font-weight:600}
+.pri-low     {color:var(--pass);font-weight:600}
+
+/* type pill */
+.type-pill{display:inline-block;padding:1px 7px;border-radius:9px;font-size:11px;font-weight:600;white-space:nowrap}
+.tp-positive   {background:var(--pass-bg);color:var(--pass)}
+.tp-negative   {background:var(--fail-bg);color:var(--fail)}
+.tp-edge       {background:#EAE6FF;color:#403294}
+.tp-integration{background:var(--blue-lt);color:var(--blue-dk)}
+.tp-nonfunctional{background:var(--wip-bg);color:#974F0C}
+
+/* action buttons */
+.act-btn{width:26px;height:26px;border-radius:var(--r);border:1px solid var(--border);background:var(--surface);color:var(--t2);display:inline-flex;align-items:center;justify-content:center;font-size:12px;cursor:pointer;transition:all .12s}
+.act-btn:hover{background:var(--surface2);border-color:var(--t3);color:var(--t1)}
+.act-btn.danger:hover{background:var(--fail-bg);border-color:var(--fail);color:var(--fail)}
+
+/* status popup */
+.status-popup{position:fixed;background:var(--surface);border:1px solid var(--border);border-radius:var(--r2);box-shadow:var(--shadow-lg);z-index:500;min-width:130px;overflow:hidden;display:none}
+.status-popup.open{display:block}
+.sp-item{padding:7px 12px;cursor:pointer;display:flex;align-items:center;gap:8px;font-size:12px;transition:background .1s}
+.sp-item:hover{background:var(--surface2)}
+
+/* ── Detail Drawer ───────────────────────────────── */
+.drawer-overlay{position:fixed;inset:0;background:rgba(9,30,66,.3);z-index:100;display:none}
+.drawer-overlay.open{display:block}
+.detail-drawer{
+  position:fixed;right:0;top:56px;bottom:0;width:600px;
+  background:var(--surface);border-left:2px solid var(--border);
+  box-shadow:-6px 0 24px rgba(9,30,66,.18);
+  z-index:101;display:flex;flex-direction:column;
+  transform:translateX(100%);transition:transform .25s ease;
+}
+.detail-drawer.open{transform:translateX(0)}
+.drw-hdr{padding:14px 16px 10px;border-bottom:1px solid var(--border);flex-shrink:0;display:flex;flex-direction:column;gap:6px}
+.drw-hdr-row{display:flex;align-items:center;gap:8px}
+.drw-tc-id{font-size:12px;font-weight:800;color:var(--blue-dk);font-family:'Menlo','Consolas',monospace}
+.drw-badges{display:flex;gap:5px;flex:1}
+.drw-close{width:28px;height:28px;border-radius:50%;border:1px solid var(--border);background:transparent;color:var(--t2);font-size:18px;line-height:1;display:flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0}
+.drw-close:hover{background:var(--fail-bg);color:var(--fail)}
+.drw-title{font-size:16px;font-weight:700;color:var(--t1)}
+.drw-tabs{display:flex;border-bottom:1px solid var(--border);padding:0 16px;flex-shrink:0}
+.drw-tab{padding:10px 14px 8px;font-size:12px;font-weight:500;color:var(--t2);background:none;border:none;border-bottom:3px solid transparent;margin-bottom:-1px;cursor:pointer;transition:color .12s}
+.drw-tab:hover{color:var(--blue-dk)}
+.drw-tab.active{color:var(--blue-dk);border-bottom-color:var(--blue-dk);font-weight:700}
+.drw-body{flex:1;overflow-y:auto}
+.drw-pane{display:none;padding:0 0 32px}
+.drw-pane.active{display:block}
+.drw-section{padding:14px 16px 0}
+.drw-section-hdr{display:flex;align-items:center;margin-bottom:8px;gap:8px}
+.drw-section-lbl{font-size:12px;font-weight:700;color:var(--t1);flex:1}
+.drw-section-actions{display:flex;gap:5px}
+.btn-sm{display:flex;align-items:center;gap:4px;padding:5px 9px;border-radius:var(--r);border:1px solid var(--border);font-size:11px;font-weight:600;color:var(--t2);background:var(--surface);cursor:pointer;transition:background .12s;white-space:nowrap}
+.btn-sm:hover{background:var(--surface2)}
+
+/* preconditions */
+.precond-field{min-height:50px;padding:8px 10px;border:1px solid var(--border);border-radius:var(--r);font-size:13px;color:var(--t1);line-height:1.6;background:var(--surface);white-space:pre-wrap;word-break:break-word;transition:border-color .15s}
+.precond-field:focus{border-color:#4C9AFF;box-shadow:0 0 0 2px rgba(76,154,255,.15)}
+.precond-field:empty::before{content:attr(data-ph);color:var(--t4);pointer-events:none}
+
+/* steps table inside drawer */
+.steps-wrap{border:1px solid var(--border);border-radius:var(--r);overflow:hidden}
+.steps-tbl{width:100%;border-collapse:collapse;font-size:13px;table-layout:fixed}
+.steps-tbl colgroup .c-num{width:38px}
+.steps-tbl colgroup .c-act{width:43%}
+.steps-tbl colgroup .c-inp{width:25%}
+.steps-tbl colgroup .c-exp{width:30%}
+.steps-tbl colgroup .c-del{width:30px}
+.steps-tbl thead tr{background:var(--surface2);border-bottom:2px solid var(--border)}
+.steps-tbl th{padding:7px 9px;font-size:10px;font-weight:700;color:var(--t3);text-transform:uppercase;letter-spacing:.4px;border-right:1px solid var(--border);text-align:left}
+.steps-tbl th:last-child{border-right:none}
+.steps-tbl td{vertical-align:top;border-bottom:1px solid var(--border);border-right:1px solid var(--border);padding:0}
+.steps-tbl td:last-child{border-right:none}
+.steps-tbl tr:last-child td{border-bottom:none}
+td.c-num{text-align:center;vertical-align:middle;font-size:11px;font-weight:700;color:var(--t3);background:var(--surface2);padding:9px 4px;border-right:2px solid var(--border)}
+td.c-del{vertical-align:middle;text-align:center;padding:0}
+.step-cell{display:block;padding:8px 9px;min-height:38px;font-size:12.5px;color:var(--t1);line-height:1.5;white-space:pre-wrap;word-break:break-word;outline:none}
+.step-cell:focus{box-shadow:inset 0 0 0 2px #4C9AFF;background:#fff}
+.step-cell:empty::before{content:attr(data-ph);color:var(--t4);pointer-events:none}
+.del-btn{width:22px;height:22px;border-radius:50%;border:none;background:transparent;color:var(--t3);display:flex;align-items:center;justify-content:center;font-size:16px;cursor:pointer;opacity:0;transition:opacity .12s,background .12s;margin:auto}
+.steps-tbl tr:hover .del-btn{opacity:1}
+.del-btn:hover{background:var(--fail-bg);color:var(--fail)}
+.add-step-btn{display:flex;align-items:center;gap:5px;padding:7px 10px;margin-top:8px;border:1px dashed var(--border);border-radius:var(--r);font-size:12px;font-weight:600;color:var(--t2);background:transparent;cursor:pointer;transition:all .12s;width:100%}
+.add-step-btn:hover{border-color:var(--blue);color:var(--blue-dk);background:var(--blue-lt)}
+
+/* details table in drawer */
+.details-tbl{width:100%;border-collapse:collapse;font-size:13px}
+.details-tbl tr{border-bottom:1px solid var(--border)}
+.details-tbl tr:last-child{border-bottom:none}
+.details-tbl th{width:130px;padding:9px 14px;font-weight:600;font-size:12px;color:var(--t3);text-align:left;background:var(--surface2);vertical-align:top}
+.details-tbl td{padding:9px 14px;color:var(--t1)}
+.details-wrap{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);overflow:hidden;margin:14px 16px 0}
+
+/* ── Prose panes ────────────────────────────────── */
+.prose-pane{flex:1;overflow-y:auto;padding:20px;background:var(--bg)}
+.prose{background:var(--surface);border:1px solid var(--border);border-radius:var(--r2);padding:20px 24px;box-shadow:var(--shadow);white-space:pre-wrap;word-break:break-word;font-size:13.5px;line-height:1.75;color:var(--t1)}
+.prose h2{font-size:15px;font-weight:700;border-bottom:2px solid var(--border);padding-bottom:6px;margin:4px 0 10px}
+.prose h3{font-size:13px;font-weight:700;color:var(--t2);margin:14px 0 6px}
+.prose strong{color:var(--t1)}
+.prose table{border-collapse:collapse;width:100%;margin:6px 0}
+.prose th,.prose td{border:1px solid var(--border);padding:6px 10px;text-align:left}
+.prose th{background:var(--surface2);font-weight:600}
+.prose ul,.prose ol{padding-left:18px}
+.review-banner{display:flex;align-items:center;gap:16px;padding:14px 18px;border-radius:var(--r2);margin-bottom:16px;border:1px solid var(--border)}
+.review-banner.ready{background:var(--pass-bg);border-color:#57D9A3}
+.review-banner.minor{background:var(--wip-bg);border-color:var(--wip)}
+.review-banner.major{background:var(--fail-bg);border-color:var(--fail)}
+.review-score{font-size:26px;font-weight:800}
+.review-verdict{font-size:14px;font-weight:700}
+.review-sub{font-size:11px;color:var(--t2);margin-top:2px}
+
+/* ── Scrollbars ─────────────────────────────────── */
+::-webkit-scrollbar{width:6px;height:6px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:#C1C7D0;border-radius:3px}
+::-webkit-scrollbar-thumb:hover{background:#97A0AF}
+</style>
+</head>
+<body>
+
+<!-- ══════════════════════════════════════════════
+     TOP NAV
+     ══════════════════════════════════════════════ -->
+<nav class="jira-nav">
+  <div class="nav-logo">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+      <polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>
+    </svg>
+    <div><div>VeriDokAI</div><div class="nav-sub">Requirements &amp; Test Management</div></div>
+  </div>
+  <div class="nav-spacer"></div>
+  <div class="export-wrap">
+    <button class="nav-btn" id="exportBtn" disabled onclick="toggleExportMenu()">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+      Export
+    </button>
+    <div class="export-menu" id="exportMenu">
+      <div class="export-item" onclick="exportJSON()">Export JSON</div>
+      <div class="export-item" onclick="exportCSV()">Export CSV</div>
+    </div>
+  </div>
+</nav>
+
+<!-- ══════════════════════════════════════════════
+     BODY
+     ══════════════════════════════════════════════ -->
+<div class="app-body">
+
+  <!-- ── INPUT PANEL ── -->
+  <aside class="input-panel">
+    <div class="ip-head"><h2>Requirement Input</h2></div>
+    <div class="ip-body">
+      <div>
+        <label class="lbl" for="ticketId">Ticket ID <span class="opt">(optional)</span></label>
+        <input type="text" id="ticketId" placeholder="e.g. PROJ-1234"/>
+      </div>
+      <div>
+        <label class="lbl">Source</label>
+        <div class="mode-tabs">
+          <button class="mode-tab active" id="modeText" onclick="switchMode('text')">Paste Text</button>
+          <button class="mode-tab"         id="modeFile" onclick="switchMode('file')">Upload File</button>
+        </div>
+      </div>
+      <div id="textPane">
+        <label class="lbl" for="ticketText">Ticket / User Story / Bug</label>
+        <textarea id="ticketText" placeholder="Paste your Jira ticket, user story, or requirement document here…"></textarea>
+      </div>
+      <div id="filePane" style="display:none">
+        <div class="drop-zone" id="dropZone"
+             onclick="document.getElementById('fileInput').click()"
+             ondragover="handleDragOver(event)" ondragleave="handleDragLeave()" ondrop="handleDrop(event)">
+          <div class="drop-icon">📄</div>
+          <div class="drop-txt"><strong>Click to browse</strong> or drag & drop<small>.txt or .md files</small></div>
+          <input type="file" id="fileInput" accept=".txt,.md,.text" onchange="handleFileSelect(event)"/>
+        </div>
+        <div class="file-ok" id="fileOk" style="display:none"></div>
+      </div>
+      <button class="btn-gen" id="generateBtn" onclick="startGenerate()">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+        Generate Test Cases
+      </button>
+    </div>
+    <div class="pipeline">
+      <div class="pl-title">Agent Pipeline</div>
+      <div class="pl-step" id="step-analyzer">
+        <div class="pl-ico" id="ico-analyzer"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></div>
+        <div class="pl-info"><div class="pl-name">Analyzer</div><div class="pl-desc">Extracts requirements</div></div>
+      </div>
+      <div class="pl-step" id="step-writer">
+        <div class="pl-ico" id="ico-writer"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg></div>
+        <div class="pl-info"><div class="pl-name">Writer</div><div class="pl-desc">Generates test cases</div></div>
+      </div>
+      <div class="pl-step" id="step-reviewer">
+        <div class="pl-ico" id="ico-reviewer"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg></div>
+        <div class="pl-info"><div class="pl-name">Reviewer</div><div class="pl-desc">Critiques & refines</div></div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ── MAIN AREA ── -->
+  <div class="main-area">
+
+    <!-- Page tabs -->
+    <div class="page-tabs">
+      <div class="page-tab active" id="ptab-cycles"   onclick="switchPageTab('cycles')">
+        Test Cycles <span class="badge" id="tcBadge">0</span>
+      </div>
+      <div class="page-tab" id="ptab-analysis" onclick="switchPageTab('analysis')">Analysis</div>
+      <div class="page-tab" id="ptab-review"   onclick="switchPageTab('review')">Review</div>
+    </div>
+
+    <!-- ── TEST CYCLES pane ── -->
+    <div class="page-pane active" id="pane-cycles">
+      <div class="cycles-layout">
+
+        <!-- Left tree -->
+        <div class="tree-panel">
+          <div class="tree-toolbar">
+            <input class="tree-filter" id="treeFilter" placeholder="Filter here" oninput="renderTree(this.value)"/>
+            <button class="tree-icon-btn" title="Add test case" onclick="addNewTC()">+</button>
+          </div>
+          <div class="tree-body" id="treeBody">
+            <!-- populated by renderTree() -->
+          </div>
+          <div class="tree-load-wrap">
+            <button class="load-btn" onclick="toggleLoadPopup()">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+              Load saved output
+            </button>
+            <div class="load-popup" id="loadPopup">
+              <div class="load-popup-hdr">Saved Outputs</div>
+              <div class="load-popup-list" id="loadPopupList"></div>
+              <div class="load-popup-empty" id="loadPopupEmpty" style="display:none">No saved outputs found</div>
+            </div>
+          </div>
+        </div><!-- /tree-panel -->
+
+        <!-- Right content -->
+        <div class="content-panel" id="contentPanel">
+
+          <!-- Empty state -->
+          <div class="state-empty" id="cyclesEmpty">
+            <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.1">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/>
+              <line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/>
+            </svg>
+            <p>Generate test cases from a requirement on the left, or load a saved JSON file using the <strong>Load saved output</strong> link below the tree.</p>
+          </div>
+
+          <!-- Loading state -->
+          <div id="cyclesThinking" style="display:none">
+            <div class="thinking-bar">
+              <div class="dots"><span></span><span></span><span></span></div>
+              <span id="thinkingLabel">Running pipeline…</span>
+            </div>
+          </div>
+
+          <!-- Error -->
+          <div class="error-bar" id="cyclesError" style="display:none"></div>
+
+          <!-- Cycle content (header + table) -->
+          <div id="cycleContent" style="display:none;flex:1;flex-direction:column;overflow:hidden">
+            <div class="cycle-header">
+              <div class="cycle-name" id="cycleName">Test Cycle</div>
+              <div class="cycle-meta" id="cycleMeta"></div>
+            </div>
+            <div class="table-wrap">
+              <table class="exec-table" id="execTable">
+                <thead>
+                  <tr>
+                    <th style="width:84px">ID</th>
+                    <th style="width:100px">Status</th>
+                    <th>Summary</th>
+                    <th style="width:110px">Type</th>
+                    <th style="width:80px">Priority</th>
+                    <th style="width:80px">Component</th>
+                    <th style="width:100px">Executed By</th>
+                    <th style="width:60px">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="execTbody"></tbody>
+              </table>
+            </div>
+          </div>
+
+        </div><!-- /content-panel -->
+      </div>
+    </div><!-- /pane-cycles -->
+
+    <!-- ── ANALYSIS pane ── -->
+    <div class="page-pane" id="pane-analysis">
+      <div class="prose-pane">
+        <div class="state-empty" id="analysisEmpty">
+          <svg width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <p>Analyzer output appears here after running the pipeline.</p>
+        </div>
+        <div id="analysisThinking" style="display:none">
+          <div class="thinking-bar"><div class="dots"><span></span><span></span><span></span></div><span>Analyzing requirements…</span></div>
+        </div>
+        <div class="prose" id="analysisText" style="display:none"></div>
+      </div>
+    </div>
+
+    <!-- ── REVIEW pane ── -->
+    <div class="page-pane" id="pane-review">
+      <div class="prose-pane">
+        <div class="state-empty" id="reviewEmpty">
+          <svg width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+          <p>Reviewer feedback appears here after the pipeline completes.</p>
+        </div>
+        <div id="reviewThinking" style="display:none">
+          <div class="thinking-bar"><div class="dots"><span></span><span></span><span></span></div><span>Reviewing quality…</span></div>
+        </div>
+        <div id="reviewBanner" class="review-banner" style="display:none">
+          <div class="review-score" id="reviewScore">—</div>
+          <div><div class="review-verdict" id="reviewVerdict"></div><div class="review-sub">Overall quality rating</div></div>
+        </div>
+        <div class="prose" id="reviewText" style="display:none"></div>
+      </div>
+    </div>
+
+  </div><!-- /main-area -->
+</div><!-- /app-body -->
+
+<!-- ══════════════════════════════════════════════
+     STATUS POPUP
+     ══════════════════════════════════════════════ -->
+<div class="status-popup" id="statusPopup">
+  <div class="sp-item" onclick="applyStatus('PASS')"><span class="status-badge sb-pass">PASS</span></div>
+  <div class="sp-item" onclick="applyStatus('WIP')"><span class="status-badge sb-wip">WIP</span></div>
+  <div class="sp-item" onclick="applyStatus('FAIL')"><span class="status-badge sb-fail">FAIL</span></div>
+  <div class="sp-item" onclick="applyStatus('BLOCKED')"><span class="status-badge sb-blocked">BLOCKED</span></div>
+  <div class="sp-item" onclick="applyStatus('NOT RUN')"><span class="status-badge sb-notrun">NOT RUN</span></div>
+</div>
+
+<!-- ══════════════════════════════════════════════
+     DETAIL DRAWER
+     ══════════════════════════════════════════════ -->
+<div class="drawer-overlay" id="drawerOverlay" onclick="closeDrawer()"></div>
+<div class="detail-drawer" id="detailDrawer">
+  <div class="drw-hdr">
+    <div class="drw-hdr-row">
+      <span class="drw-tc-id" id="drwTCId"></span>
+      <div class="drw-badges" id="drwBadges"></div>
+      <button class="drw-close" onclick="closeDrawer()">&times;</button>
+    </div>
+    <div class="drw-title" id="drwTitle"></div>
+  </div>
+  <div class="drw-tabs">
+    <button class="drw-tab active" id="drw-btn-steps"   onclick="switchDrwTab('steps')">Steps</button>
+    <button class="drw-tab"         id="drw-btn-details" onclick="switchDrwTab('details')">Details</button>
+  </div>
+  <div class="drw-body">
+    <!-- Steps -->
+    <div class="drw-pane active" id="drw-steps">
+      <div class="drw-section">
+        <div class="drw-section-hdr"><span class="drw-section-lbl">Preconditions</span></div>
+        <div class="precond-field" id="precondField" contenteditable="true" data-ph="What must be true before this test runs…" onblur="savePrecond()"></div>
+      </div>
+      <div class="drw-section">
+        <div class="drw-section-hdr">
+          <span class="drw-section-lbl">Steps</span>
+          <div class="drw-section-actions">
+            <button class="btn-sm" onclick="document.getElementById('csvInput').click()">
+              <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+              Import from CSV
+              <input type="file" id="csvInput" accept=".csv" style="display:none" onchange="importCSV(event)"/>
+            </button>
+          </div>
+        </div>
+        <div class="steps-wrap">
+          <table class="steps-tbl">
+            <colgroup><col class="c-num"><col class="c-act"><col class="c-inp"><col class="c-exp"><col class="c-del"></colgroup>
+            <thead><tr><th>#</th><th>Action</th><th>Input</th><th>Expected Result</th><th></th></tr></thead>
+            <tbody id="stepsTbody"></tbody>
+          </table>
+        </div>
+        <button class="add-step-btn" onclick="addStep()">
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          Add next step
+        </button>
+      </div>
+    </div>
+    <!-- Details -->
+    <div class="drw-pane" id="drw-details">
+      <div class="details-wrap">
+        <table class="details-tbl">
+          <tr><th>Type</th><td id="detType"></td></tr>
+          <tr><th>Priority</th><td id="detPriority"></td></tr>
+          <tr><th>Status</th><td id="detStatus"></td></tr>
+          <tr><th>Test Data</th><td id="detTestData"></td></tr>
+          <tr><th>Expected Result</th><td id="detExpected"></td></tr>
+          <tr><th>Preconditions</th><td id="detPrecond"></td></tr>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════
+     JAVASCRIPT
+     ══════════════════════════════════════════════ -->
+<script>
+'use strict';
+
+/* ─────────────────────────────────────────────
+   State
+   ───────────────────────────────────────────── */
+let testCycles   = [];       // [ { id, label, tcs:[], ts } ]
+let activeCycleId  = null;
+let activeTypeFilter = null; // null = all, else 'positive' etc.
+let popupTCId    = null;     // whose status popup is open
+let drawerTC     = null;     // TC open in drawer
+let inputMode    = 'text';
+let fileContent  = '';
+let tcReceivedThisCycle = false; // set true when test_cases SSE arrives
+const ORIG_ICONS = {
+  analyzer:`<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>`,
+  writer:  `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>`,
+  reviewer:`<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>`,
+};
+const CHECK_ICON = `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`;
+
+/* ─────────────────────────────────────────────
+   Page tabs
+   ───────────────────────────────────────────── */
+function switchPageTab(name){
+  ['cycles','analysis','review'].forEach(t=>{
+    document.getElementById('ptab-'+t).classList.toggle('active',t===name);
+    document.getElementById('pane-'+t).classList.toggle('active',t===name);
+  });
+}
+
+/* ─────────────────────────────────────────────
+   Input mode / file
+   ───────────────────────────────────────────── */
+function switchMode(m){
+  inputMode=m;
+  document.getElementById('modeText').classList.toggle('active',m==='text');
+  document.getElementById('modeFile').classList.toggle('active',m==='file');
+  document.getElementById('textPane').style.display=m==='text'?'':'none';
+  document.getElementById('filePane').style.display=m==='file'?'':'none';
+}
+function handleDragOver(e){e.preventDefault();document.getElementById('dropZone').classList.add('drag-over')}
+function handleDragLeave(){document.getElementById('dropZone').classList.remove('drag-over')}
+function handleDrop(e){e.preventDefault();handleDragLeave();const f=e.dataTransfer.files[0];if(f)readFile(f)}
+function handleFileSelect(e){const f=e.target.files[0];if(f)readFile(f)}
+function readFile(file){
+  const r=new FileReader();
+  r.onload=ev=>{fileContent=ev.target.result;const el=document.getElementById('fileOk');el.textContent=`✓ ${file.name} (${(file.size/1024).toFixed(1)} KB)`;el.style.display='block'};
+  r.readAsText(file);
+}
+
+/* ─────────────────────────────────────────────
+   Pipeline step helpers
+   ───────────────────────────────────────────── */
+function setStep(name,state){
+  const s=document.getElementById('step-'+name);
+  s.classList.remove('running','done');
+  if(state==='running')s.classList.add('running');
+  if(state==='done'){s.classList.add('done');document.getElementById('ico-'+name).innerHTML=CHECK_ICON}
+}
+function resetPipeline(){
+  ['analyzer','writer','reviewer'].forEach(n=>{
+    document.getElementById('step-'+n).classList.remove('running','done');
+    document.getElementById('ico-'+n).innerHTML=ORIG_ICONS[n];
+  });
+}
+
+/* ─────────────────────────────────────────────
+   Generate
+   ───────────────────────────────────────────── */
+function startGenerate(){
+  const text=(inputMode==='text'?document.getElementById('ticketText').value:fileContent).trim();
+  if(!text){alert('Please paste a requirement or upload a file first.');return}
+  const tid=document.getElementById('ticketId').value.trim();
+  const payload=tid?`Ticket ID: ${tid}\n\n${text}`:text;
+
+  tcReceivedThisCycle = false;
+  resetPipeline();
+  document.getElementById('generateBtn').disabled=true;
+  document.getElementById('exportBtn').disabled=true;
+
+  // Show pipeline tab + thinking
+  switchPageTab('cycles');
+  document.getElementById('cyclesEmpty').style.display='none';
+  document.getElementById('cycleContent').style.display='none';
+  document.getElementById('cyclesError').style.display='none';
+  document.getElementById('cyclesThinking').style.display='block';
+  document.getElementById('thinkingLabel').textContent='Running pipeline…';
+
+  // Analysis pane reset
+  document.getElementById('analysisEmpty').style.display='flex';
+  document.getElementById('analysisThinking').style.display='none';
+  document.getElementById('analysisText').style.display='none';
+  // Review pane reset
+  document.getElementById('reviewEmpty').style.display='flex';
+  document.getElementById('reviewThinking').style.display='none';
+  document.getElementById('reviewText').style.display='none';
+  document.getElementById('reviewBanner').style.display='none';
+
+  streamGenerate(payload);
+}
+
+async function streamGenerate(payload){
+  try{
+    const resp=await fetch('/api/generate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ticket_text:payload})});
+    if(!resp.ok)throw new Error(`HTTP ${resp.status}`);
+    const reader=resp.body.getReader();
+    const dec=new TextDecoder();
+    let buf='';
+    while(true){
+      const{done,value}=await reader.read();
+      if(done)break;
+      buf+=dec.decode(value,{stream:true});
+      const lines=buf.split('\n');
+      buf=lines.pop();
+      for(const line of lines){
+        if(line.startsWith('data: ')){try{handleSSE(JSON.parse(line.slice(6)))}catch(_){}}
+      }
+    }
+  }catch(err){
+    document.getElementById('cyclesError').textContent='⚠ '+err.message;
+    document.getElementById('cyclesError').style.display='block';
+    document.getElementById('cyclesThinking').style.display='none';
+    document.getElementById('generateBtn').disabled=false;
+  }
+}
+
+/* ─────────────────────────────────────────────
+   SSE handler
+   ───────────────────────────────────────────── */
+function handleSSE(evt){
+  switch(evt.type){
+    case 'agent_start':
+      setStep(evt.agent,'running');
+      if(evt.agent==='analyzer'){document.getElementById('thinkingLabel').textContent='Analyzer extracting requirements…';document.getElementById('analysisEmpty').style.display='none';document.getElementById('analysisThinking').style.display='block'}
+      if(evt.agent==='writer')  document.getElementById('thinkingLabel').textContent='Writer generating test cases…';
+      if(evt.agent==='reviewer'){document.getElementById('thinkingLabel').textContent='Reviewer assessing quality…';document.getElementById('reviewEmpty').style.display='none';document.getElementById('reviewThinking').style.display='block'}
+      break;
+    case 'agent_end':
+      setStep(evt.agent,'done');
+      break;
+    case 'analysis':
+      document.getElementById('analysisThinking').style.display='none';
+      const ae=document.getElementById('analysisText');ae.textContent=evt.text;renderMD(ae);ae.style.display='block';
+      break;
+    case 'test_cases':
+      tcReceivedThisCycle = true;
+      onTestCasesLoaded(evt.data, document.getElementById('ticketId').value.trim() || 'ADHOC');
+      break;
+    case 'review':
+      document.getElementById('reviewThinking').style.display='none';
+      const re=document.getElementById('reviewText');re.textContent=evt.text;renderMD(re);re.style.display='block';
+      extractScore(evt.text);
+      break;
+    case 'error':
+      document.getElementById('cyclesError').textContent='⚠ '+evt.message;
+      document.getElementById('cyclesError').style.display='block';
+      document.getElementById('cyclesThinking').style.display='none';
+      document.getElementById('generateBtn').disabled=false;
+      break;
+    case 'complete':
+      document.getElementById('cyclesThinking').style.display='none';
+      document.getElementById('analysisThinking').style.display='none';
+      document.getElementById('reviewThinking').style.display='none';
+      document.getElementById('generateBtn').disabled=false;
+      if(!tcReceivedThisCycle) loadLatestOutput();
+      break;
+  }
+}
+
+/* ─────────────────────────────────────────────
+   Test cases loaded (SSE or file load)
+   ───────────────────────────────────────────── */
+function onTestCasesLoaded(tcs, label){
+  // Assign default status and init rows
+  tcs.forEach(tc=>{
+    if(!tc._status) tc._status='NOT RUN';
+  });
+
+  const id='cycle_'+Date.now();
+  const cycle={id, label:label||'Test Cycle', tcs, ts:new Date().toLocaleString()};
+  testCycles.unshift(cycle); // newest first
+
+  const total=testCycles.reduce((s,c)=>s+c.tcs.length,0);
+  document.getElementById('tcBadge').textContent=total;
+  document.getElementById('exportBtn').disabled=false;
+
+  document.getElementById('cyclesThinking').style.display='none';
+  document.getElementById('cyclesEmpty').style.display='none';
+
+  renderTree();
+  // Auto-select the new cycle
+  selectCycle(id);
+}
+
+/* ─────────────────────────────────────────────
+   Tree
+   ───────────────────────────────────────────── */
+const TYPE_ORDER=['positive','negative','edge','integration','non-functional'];
+const TYPE_LABELS={'positive':'Positive','negative':'Negative','edge':'Edge Cases','integration':'Integration','non-functional':'Non-Functional'};
+
+function renderTree(q=''){
+  q=(q||'').toLowerCase();
+  const body=document.getElementById('treeBody');
+  if(!testCycles.length){body.innerHTML='<div style="padding:16px 12px;font-size:12px;color:var(--t3);text-align:center">No test cycles yet.<br>Generate or load a saved file.</div>';return}
+
+  let html='';
+  testCycles.forEach(cycle=>{
+    const filtered=q?cycle.tcs.filter(tc=>tc.test_id.toLowerCase().includes(q)||tc.title.toLowerCase().includes(q)):cycle.tcs;
+    if(!filtered.length&&q)return;
+    const prog=calcProgress(filtered);
+    const isCycleActive=(activeCycleId===cycle.id&&!activeTypeFilter);
+    html+=`
+    <div class="tree-node">
+      <div class="tree-node-row ${isCycleActive?'active':''}" onclick="selectCycle('${esc(cycle.id)}')">
+        <span class="tree-chevron open" onclick="toggleTreeNode(event,this)">&#9654;</span>
+        ${folderIcon('#0052CC')}
+        <span class="tree-label" title="${esc(cycle.label)}">${esc(cycle.label)}</span>
+        <span class="tree-count">${filtered.length}</span>
+        ${progressBar(prog)}
+      </div>
+      <div class="tree-children">`;
+    // Sub-groups by type
+    TYPE_ORDER.forEach(type=>{
+      const sub=filtered.filter(tc=>(tc.type||'positive').toLowerCase()===type);
+      if(!sub.length)return;
+      const sp=calcProgress(sub);
+      const isTypeActive=(activeCycleId===cycle.id&&activeTypeFilter===type);
+      html+=`
+        <div class="tree-node-row ${isTypeActive?'active':''}" style="padding-left:14px" onclick="selectType('${esc(cycle.id)}','${type}')">
+          <span style="width:10px;flex-shrink:0"></span>
+          ${folderIcon('#7B8FA0')}
+          <span class="tree-label">${TYPE_LABELS[type]||capitalize(type)}</span>
+          <span class="tree-count">${sub.length}</span>
+          ${progressBar(sp)}
+        </div>`;
+    });
+    html+=`</div></div>`;
+  });
+  body.innerHTML=html||'<div style="padding:16px 12px;font-size:12px;color:var(--t3);text-align:center">No matches</div>';
+}
+
+function folderIcon(color){
+  return `<svg class="tree-folder-ico" width="14" height="14" viewBox="0 0 24 24" fill="${color}" stroke="none"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>`;
+}
+
+function calcProgress(tcs){
+  const n=tcs.length||1;
+  return{
+    pass:   Math.round(tcs.filter(t=>t._status==='PASS').length/n*100),
+    fail:   Math.round(tcs.filter(t=>t._status==='FAIL').length/n*100),
+    wip:    Math.round(tcs.filter(t=>t._status==='WIP').length/n*100),
+    blocked:Math.round(tcs.filter(t=>t._status==='BLOCKED').length/n*100),
+    notrun: Math.round(tcs.filter(t=>!t._status||t._status==='NOT RUN').length/n*100),
+  };
+}
+function progressBar(p){
+  return `<div class="tree-progress">
+    <div class="tp-pass"    style="width:${p.pass}%"></div>
+    <div class="tp-fail"    style="width:${p.fail}%"></div>
+    <div class="tp-wip"     style="width:${p.wip}%"></div>
+    <div class="tp-blocked" style="width:${p.blocked}%"></div>
+    <div class="tp-notrun"  style="width:${p.notrun}%"></div>
+  </div>`;
+}
+
+function toggleTreeNode(evt,chevron){
+  evt.stopPropagation();
+  const row=chevron.closest('.tree-node-row');
+  const children=row.nextElementSibling;
+  if(!children||!children.classList.contains('tree-children'))return;
+  const open=!children.classList.contains('collapsed');
+  children.classList.toggle('collapsed',open);
+  chevron.style.transform=open?'rotate(0deg)':'rotate(90deg)';
+}
+
+/* ─────────────────────────────────────────────
+   Table
+   ───────────────────────────────────────────── */
+function selectCycle(id){
+  activeCycleId=id; activeTypeFilter=null;
+  renderTree(document.getElementById('treeFilter').value);
+  renderTable();
+}
+function selectType(cycleId,type){
+  activeCycleId=cycleId; activeTypeFilter=type;
+  renderTree(document.getElementById('treeFilter').value);
+  renderTable();
+}
+
+function getFilteredTCs(){
+  const cycle=testCycles.find(c=>c.id===activeCycleId);
+  if(!cycle)return[];
+  if(!activeTypeFilter)return cycle.tcs;
+  return cycle.tcs.filter(tc=>(tc.type||'positive').toLowerCase()===activeTypeFilter);
+}
+
+function renderTable(){
+  const cycle=testCycles.find(c=>c.id===activeCycleId);
+  if(!cycle)return;
+  const tcs=getFilteredTCs();
+
+  document.getElementById('cyclesEmpty').style.display='none';
+  const cc=document.getElementById('cycleContent');
+  cc.style.display='flex';
+
+  // Cycle name
+  const label=activeTypeFilter?(cycle.label+' › '+(TYPE_LABELS[activeTypeFilter]||capitalize(activeTypeFilter))):cycle.label;
+  document.getElementById('cycleName').textContent=label;
+
+  // Meta row
+  const pass=tcs.filter(t=>t._status==='PASS').length;
+  const fail=tcs.filter(t=>t._status==='FAIL').length;
+  const wip =tcs.filter(t=>t._status==='WIP').length;
+  const blk =tcs.filter(t=>t._status==='BLOCKED').length;
+  const exec=pass+fail+wip+blk;
+  document.getElementById('cycleMeta').innerHTML=`
+    <div class="meta-cell"><strong>Total</strong><span class="meta-val">${tcs.length}</span></div>
+    <div class="meta-cell"><strong>Executed</strong><span class="meta-val">${exec}</span></div>
+    <div class="meta-cell"><strong>Passed</strong><span class="meta-val pass">${pass}</span></div>
+    <div class="meta-cell"><strong>Failed</strong><span class="meta-val fail">${fail}</span></div>
+    <div class="meta-cell"><strong>WIP</strong><span class="meta-val wip">${wip}</span></div>
+    <div class="meta-cell"><strong>Blocked</strong><span class="meta-val blocked">${blk}</span></div>
+    <div class="meta-cell"><strong>Generated</strong><span class="meta-val">${cycle.ts}</span></div>`;
+
+  // Table rows
+  const tbody=document.getElementById('execTbody');
+  tbody.innerHTML=tcs.map(tc=>{
+    const type=(tc.type||'positive').toLowerCase();
+    const pri =(tc.priority||'medium').toLowerCase();
+    const st  =tc._status||'NOT RUN';
+    const stCls='sb-'+st.toLowerCase().replace(' ','-').replace(/\s/g,'-');
+    const typeCls='tp-'+typeClass(type);
+    const priCls='pri-'+pri;
+    return `<tr>
+      <td><span class="tc-id-link" onclick="openDrawer('${esc(tc.test_id)}')">${esc(tc.test_id)}</span></td>
+      <td><span class="status-badge ${stCls}" onclick="showStatusPopup(event,'${esc(tc.test_id)}')">${esc(st)}</span></td>
+      <td style="max-width:320px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(tc.title)}">${esc(tc.title)}</td>
+      <td><span class="type-pill ${typeCls}">${esc(capitalize(type.replace('-',' ')))}</span></td>
+      <td><span class="${priCls}">${esc(capitalize(pri))}</span></td>
+      <td style="color:var(--t3);font-size:12px">—</td>
+      <td style="color:var(--t3);font-size:12px">—</td>
+      <td style="white-space:nowrap">
+        <button class="act-btn" title="Edit" onclick="openDrawer('${esc(tc.test_id)}')">E</button>
+        <button class="act-btn danger" title="Delete" onclick="deleteTC('${esc(tc.test_id)}')">
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>
+        </button>
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+/* ─────────────────────────────────────────────
+   Status popup
+   ───────────────────────────────────────────── */
+function showStatusPopup(evt, tcId){
+  evt.stopPropagation();
+  popupTCId=tcId;
+  const popup=document.getElementById('statusPopup');
+  const r=evt.target.getBoundingClientRect();
+  popup.style.left=r.left+'px';
+  popup.style.top=(r.bottom+4)+'px';
+  popup.classList.add('open');
+}
+function applyStatus(status){
+  if(!popupTCId)return;
+  // Find tc across all cycles
+  for(const cycle of testCycles){
+    const tc=cycle.tcs.find(t=>t.test_id===popupTCId);
+    if(tc){tc._status=status;break}
+  }
+  document.getElementById('statusPopup').classList.remove('open');
+  popupTCId=null;
+  renderTable();
+  renderTree(document.getElementById('treeFilter').value);
+}
+document.addEventListener('click',e=>{
+  if(!e.target.closest('.status-popup'))document.getElementById('statusPopup').classList.remove('open');
+  if(!e.target.closest('.export-wrap'))document.getElementById('exportMenu').classList.remove('open');
+  if(!e.target.closest('.tree-load-wrap'))document.getElementById('loadPopup').classList.remove('open');
+});
+
+/* ─────────────────────────────────────────────
+   Drawer
+   ───────────────────────────────────────────── */
+function findTC(id){
+  for(const c of testCycles){const t=c.tcs.find(x=>x.test_id===id);if(t)return t}
+  return null;
+}
+function openDrawer(tcId){
+  const tc=findTC(tcId);
+  if(!tc)return;
+  drawerTC=tc;
+  const type=(tc.type||'positive').toLowerCase();
+  const pri=(tc.priority||'medium').toLowerCase();
+  document.getElementById('drwTCId').textContent=tc.test_id;
+  document.getElementById('drwTitle').textContent=tc.title;
+  document.getElementById('drwBadges').innerHTML=
+    `<span class="status-badge sb-${(tc._status||'NOT RUN').toLowerCase().replace(' ','-')}">${tc._status||'NOT RUN'}</span>
+     <span class="type-pill tp-${typeClass(type)}" style="margin-left:4px">${capitalize(type.replace('-',' '))}</span>
+     <span class="type-pill" style="margin-left:4px;background:var(--notrun-bg);color:var(--t2)">${capitalize(pri)}</span>`;
+  // Preconditions
+  document.getElementById('precondField').textContent=tc._precond!==undefined?tc._precond:(tc.preconditions||'');
+  // Steps
+  initRows(tc);
+  buildStepsTable(tc);
+  // Details tab
+  document.getElementById('detType').innerHTML=`<span class="type-pill tp-${typeClass(type)}">${capitalize(type.replace('-',' '))}</span>`;
+  document.getElementById('detPriority').textContent=capitalize(pri);
+  document.getElementById('detStatus').innerHTML=`<span class="status-badge sb-${(tc._status||'NOT RUN').toLowerCase().replace(' ','-')}">${tc._status||'NOT RUN'}</span>`;
+  document.getElementById('detTestData').textContent=tc.test_data||'N/A';
+  document.getElementById('detExpected').textContent=tc.expected_result||'—';
+  document.getElementById('detPrecond').textContent=(tc._precond!==undefined?tc._precond:(tc.preconditions||''))||'—';
+  // Show
+  switchDrwTab('steps');
+  document.getElementById('detailDrawer').classList.add('open');
+  document.getElementById('drawerOverlay').classList.add('open');
+}
+function closeDrawer(){
+  document.getElementById('detailDrawer').classList.remove('open');
+  document.getElementById('drawerOverlay').classList.remove('open');
+  drawerTC=null;
+}
+function switchDrwTab(name){
+  ['steps','details'].forEach(n=>{
+    document.getElementById('drw-btn-'+n).classList.toggle('active',n===name);
+    document.getElementById('drw-'+n).classList.toggle('active',n===name);
+  });
+}
+function savePrecond(){
+  if(!drawerTC)return;
+  drawerTC._precond=document.getElementById('precondField').textContent.trim();
+  document.getElementById('detPrecond').textContent=drawerTC._precond||'—';
+}
+
+/* ─────────────────────────────────────────────
+   Steps table (in drawer)
+   ───────────────────────────────────────────── */
+function initRows(tc){
+  if(tc._rows)return;
+  const steps=Array.isArray(tc.steps)?tc.steps:[];
+  tc._rows=steps.map((s,i)=>({action:stripPrefix(String(s)),input:'',expected:i===steps.length-1?(tc.expected_result||''):''}));
+  if(!tc._rows.length)tc._rows=[{action:'',input:'',expected:tc.expected_result||''}];
+}
+function buildStepsTable(tc){
+  const tb=document.getElementById('stepsTbody');
+  tb.innerHTML='';
+  tc._rows.forEach((r,i)=>tb.appendChild(makeRow(tc.test_id,i,r)));
+}
+function makeRow(tcId,idx,row){
+  const tr=document.createElement('tr');tr.dataset.idx=idx;
+  const n=document.createElement('td');n.className='c-num';n.textContent=idx+1;tr.appendChild(n);
+  tr.appendChild(mkCell('action',  row.action,  'Describe the action…',tcId,idx));
+  tr.appendChild(mkCell('input',   row.input,   'Test input data…',   tcId,idx));
+  tr.appendChild(mkCell('expected',row.expected,'Expected outcome…',  tcId,idx));
+  const dt=document.createElement('td');dt.className='c-del';
+  const db=document.createElement('button');db.className='del-btn';db.title='Remove';db.innerHTML='&times;';
+  db.onclick=()=>deleteRow(tr,tcId);dt.appendChild(db);tr.appendChild(dt);
+  return tr;
+}
+function mkCell(field,val,ph,tcId,idx){
+  const td=document.createElement('td');
+  const d=document.createElement('div');
+  d.className='step-cell';d.contentEditable='true';d.dataset.field=field;d.dataset.tcid=tcId;d.dataset.idx=String(idx);d.dataset.ph=ph;d.textContent=val||'';
+  d.addEventListener('blur',function(){const tc=findTC(this.dataset.tcid);if(tc&&tc._rows){const i=parseInt(this.dataset.idx,10);if(tc._rows[i])tc._rows[i][this.dataset.field]=this.textContent.trim()}});
+  d.addEventListener('paste',e=>{e.preventDefault();document.execCommand('insertText',false,e.clipboardData.getData('text/plain'))});
+  d.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();d.blur()}});
+  td.appendChild(d);return td;
+}
+function deleteRow(tr,tcId){
+  const i=parseInt(tr.dataset.idx,10);
+  const tc=findTC(tcId);if(tc&&tc._rows)tc._rows.splice(i,1);
+  tr.remove();renumber();
+}
+function addStep(){
+  if(!drawerTC)return;
+  initRows(drawerTC);
+  const idx=drawerTC._rows.length;
+  const row={action:'',input:'',expected:''};drawerTC._rows.push(row);
+  const tb=document.getElementById('stepsTbody');
+  const tr=makeRow(drawerTC.test_id,idx,row);tb.appendChild(tr);renumber();
+  tr.querySelector('.step-cell').focus();
+}
+function renumber(){
+  document.querySelectorAll('#stepsTbody tr').forEach((r,i)=>{
+    r.dataset.idx=i;r.querySelector('.c-num').textContent=i+1;
+    r.querySelectorAll('.step-cell').forEach(c=>c.dataset.idx=String(i));
+  });
+}
+function importCSV(e){
+  if(!drawerTC)return;
+  const f=e.target.files[0];if(!f)return;
+  const r=new FileReader();
+  r.onload=ev=>{
+    const rows=ev.target.result.split('\n').filter(l=>l.trim()).map(l=>{const p=l.split(',').map(s=>s.replace(/^"|"$/g,'').trim());return{action:p[0]||'',input:p[1]||'',expected:p[2]||''}});
+    if(rows.length){drawerTC._rows=rows;buildStepsTable(drawerTC)}
+    e.target.value='';
+  };r.readAsText(f);
+}
+
+/* ─────────────────────────────────────────────
+   TC CRUD
+   ───────────────────────────────────────────── */
+function deleteTC(tcId){
+  if(!confirm(`Delete ${tcId}?`))return;
+  for(const c of testCycles){const i=c.tcs.findIndex(t=>t.test_id===tcId);if(i!==-1){c.tcs.splice(i,1);break}}
+  if(drawerTC&&drawerTC.test_id===tcId)closeDrawer();
+  renderTable();
+  renderTree(document.getElementById('treeFilter').value);
+}
+function addNewTC(){
+  if(!activeCycleId){alert('Select a test cycle in the tree first.');return}
+  const cycle=testCycles.find(c=>c.id===activeCycleId);if(!cycle)return;
+  const newId='TC_'+String(cycle.tcs.length+1).padStart(3,'0');
+  const tc={test_id:newId,title:'New Test Case',type:'positive',priority:'medium',preconditions:'',steps:[],expected_result:'',test_data:'N/A',_status:'NOT RUN',_rows:[{action:'',input:'',expected:''}]};
+  cycle.tcs.push(tc);
+  renderTable();renderTree(document.getElementById('treeFilter').value);
+  openDrawer(newId);
+}
+
+/* ─────────────────────────────────────────────
+   Load saved files
+   ───────────────────────────────────────────── */
+async function toggleLoadPopup(){
+  const p=document.getElementById('loadPopup');
+  if(p.classList.contains('open')){p.classList.remove('open');return}
+  document.getElementById('loadPopupList').innerHTML='<div style="padding:10px 12px;font-size:12px;color:var(--t3)">Loading…</div>';
+  p.classList.add('open');
+  try{
+    const r=await fetch('/api/outputs');const files=await r.json();
+    const lp=document.getElementById('loadPopupEmpty');
+    if(!files.length){document.getElementById('loadPopupList').innerHTML='';lp.style.display='block'}
+    else{lp.style.display='none';document.getElementById('loadPopupList').innerHTML=files.map(f=>`<div class="load-popup-item" onclick="loadFile('${esc(f)}')" title="${esc(f)}"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg><span style="font-family:monospace;font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(f)}</span></div>`).join('')}
+  }catch(e){document.getElementById('loadPopupList').innerHTML=`<div style="padding:10px 12px;font-size:12px;color:var(--fail)">Error: ${esc(e.message)}</div>`}
+}
+async function loadFile(filename){
+  document.getElementById('loadPopup').classList.remove('open');
+  try{
+    const r=await fetch('/api/output/'+encodeURIComponent(filename));
+    const data=await r.json();
+    if(Array.isArray(data)){
+      // Extract label from filename e.g. test_cases_PROJ-1234_20260503.json
+      const m=filename.match(/test_cases_(.+?)_\d{8}/);
+      const label=m?m[1]:'Loaded';
+      onTestCasesLoaded(data,label);
+    }
+  }catch(e){alert('Failed to load: '+e.message)}
+}
+
+async function loadLatestOutput(){
+  // Auto-called when pipeline completes but test_cases event never fired
+  try{
+    const r=await fetch('/api/outputs');
+    const files=await r.json();
+    if(!files.length) return;
+    const latest=files[0]; // newest first (sorted server-side)
+    const r2=await fetch('/api/output/'+encodeURIComponent(latest));
+    const data=await r2.json();
+    if(Array.isArray(data)&&data.length){
+      const m=latest.match(/test_cases_(.+?)_\d{8}/);
+      const label=m?m[1]:(document.getElementById('ticketId').value.trim()||'ADHOC');
+      onTestCasesLoaded(data,label);
+    }
+  }catch(_){}
+}
+
+/* ─────────────────────────────────────────────
+   Export
+   ───────────────────────────────────────────── */
+function toggleExportMenu(){document.getElementById('exportMenu').classList.toggle('open')}
+function exportJSON(){
+  const all=testCycles.flatMap(c=>c.tcs.map(buildExport));
+  dl('test_cases.json',JSON.stringify(all,null,2),'application/json');
+  document.getElementById('exportMenu').classList.remove('open');
+}
+function exportCSV(){
+  const cols=['test_id','title','type','priority','_status','preconditions','expected_result','test_data'];
+  const rows=testCycles.flatMap(c=>c.tcs.map(tc=>{
+    const ex=buildExport(tc);
+    return cols.map(k=>{let v=ex[k]??'';if(Array.isArray(v))v=v.join(' | ');return`"${String(v).replace(/"/g,'""')}"`;}).join(',');
+  }));
+  dl('test_cases.csv',[cols.join(','),...rows].join('\n'),'text/csv');
+  document.getElementById('exportMenu').classList.remove('open');
+}
+function buildExport(tc){
+  const ex={...tc};delete ex._rows;
+  if(tc._rows){ex.steps=tc._rows.map(r=>r.action||'');const last=tc._rows[tc._rows.length-1];if(last&&last.expected)ex.expected_result=last.expected}
+  if(tc._precond!==undefined)ex.preconditions=tc._precond;
+  return ex;
+}
+function dl(name,content,mime){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([content],{type:mime}));a.download=name;a.click()}
+
+/* ─────────────────────────────────────────────
+   Review score banner
+   ───────────────────────────────────────────── */
+function extractScore(text){
+  const sm=text.match(/\*\*Score\*\*\s*:\s*(\d+(?:\.\d+)?)\s*\/\s*10/i)||text.match(/Score\s*:\s*(\d+(?:\.\d+)?)\s*\/\s*10/i);
+  const vm=text.match(/\*\*Verdict\*\*\s*:\s*(.+)/i)||text.match(/Verdict\s*:\s*(.+)/i);
+  if(!sm&&!vm)return;
+  const b=document.getElementById('reviewBanner');
+  if(sm)document.getElementById('reviewScore').textContent=parseFloat(sm[1])+'/10';
+  const v=vm?vm[1].trim().replace(/\*\*/g,''):'';
+  document.getElementById('reviewVerdict').textContent=v;
+  b.classList.remove('ready','minor','major');
+  b.classList.add(v.toLowerCase().includes('ready')?'ready':v.toLowerCase().includes('minor')?'minor':'major');
+  b.style.display='flex';
+}
+
+/* ─────────────────────────────────────────────
+   Markdown renderer
+   ───────────────────────────────────────────── */
+function renderMD(el){
+  let h=el.textContent
+    .replace(/^## (.+)$/gm,'<h2>$1</h2>')
+    .replace(/^### (.+)$/gm,'<h3>$1</h3>')
+    .replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>')
+    .replace(/^\|(.+)\|$/gm,m=>{const c=m.split('|').filter(x=>x.trim());if(c.every(x=>/^[-: ]+$/.test(x)))return'';return'<tr>'+c.map(x=>`<td>${x.trim()}</td>`).join('')+'</tr>'})
+    .replace(/^\d+\. (.+)$/gm,'<li>$1</li>')
+    .replace(/^[-*] (.+)$/gm,'<li>$1</li>');
+  h=h.replace(/(<tr>[\s\S]*?<\/tr>)/g,m=>`<table>${m}</table>`);
+  h=h.replace(/(<li>[\s\S]*?<\/li>(\n<li>[\s\S]*?<\/li>)*)/g,m=>`<ul>${m}</ul>`);
+  el.innerHTML=h;
+}
+
+/* ─────────────────────────────────────────────
+   Utilities
+   ───────────────────────────────────────────── */
+function typeClass(t){return t==='non-functional'?'nonfunctional':t}
+function capitalize(s){return s.charAt(0).toUpperCase()+s.slice(1)}
+function esc(s){return String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
+function stripPrefix(s){return s.replace(/^\s*(?:step\s*\d+[\.\):\-]?\s*|\d+[\.\):\-]\s*)/i,'').trim()}
+</script>
+</body>
+</html>
